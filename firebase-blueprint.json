@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with fashion-related data",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "measurements": {
+          "type": "object",
+          "properties": {
+            "estimatedHeight": { "type": "string" },
+            "estimatedWeight": { "type": "string" },
+            "skinTone": { "type": "string" },
+            "bodyType": { "type": "string" },
+            "bust": { "type": "string" },
+            "waist": { "type": "string" },
+            "hips": { "type": "string" }
+          }
+        },
+        "avatarUrl": { "type": "string" },
+        "originalImageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Outfit": {
+      "title": "Outfit",
+      "description": "Fashion item or complete outfit available for try-on",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "occasion": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "brand": { "type": "string" },
+        "price": { "type": "number" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile data and aesthetic measurements"
+    },
+    "/outfits": {
+      "schema": "Outfit",
+      "description": "Collection of available clothes"
+    }
+  }
+}

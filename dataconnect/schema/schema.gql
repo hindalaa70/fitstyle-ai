@@ -1,0 +1,49 @@
+type User @table {
+  username: String!
+  email: String!
+  createdAt: Timestamp!
+  displayName: String
+  stylePreferences: [String]
+  bodyShape: String
+}
+
+type ClothingItem @table {
+  user: User!
+  name: String!
+  type: String!
+  color: String!
+  createdAt: Timestamp!
+  brand: String
+  size: String
+  occasion: String
+  imageUrl: String
+  lastWornAt: Timestamp
+}
+
+type Outfit @table {
+  user: User!
+  name: String!
+  createdAt: Timestamp!
+  description: String
+  isFavorite: Boolean
+  occasion: String
+}
+
+type OutfitClothingItem @table(key: ["outfit", "clothingItem"]) {
+  outfit: Outfit!
+  clothingItem: ClothingItem!
+  position: String!
+}
+
+type Recommendation @table {
+  user: User!
+  itemName: String!
+  itemType: String!
+  color: String!
+  createdAt: Timestamp!
+  sourceUrl: String!
+  brand: String
+  price: Float
+  imageUrl: String
+  isLiked: Boolean
+}

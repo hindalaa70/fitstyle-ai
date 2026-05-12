@@ -1,0 +1,6 @@
+{
+  "name": "FitStyle AI",
+  "description": "AI-powered virtual try-on and fashion assistant. Upload your photo to create a personalized avatar, analyze your body measurements, and try on curated outfits for any occasion.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": []
+}
