@@ -5,3 +5,11 @@ dist/
 .firebase/
 *.log
 .DS_Store
+
+# backend local runtime artifacts
+backend/*.log
+backend/*.db
+backend/__pycache__/
+backend/uvicorn*.log
+backend/*.err.log
+backend/*.out.log

@@ -1,43 +1,31 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { ShoppingBag, User as UserIcon, LogOut } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { cn } from '../lib/utils';
-import { auth } from '../lib/firebase';
+import { api } from '../lib/api';
 import { Logo } from './Logo';
 
 export const Header: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [user, setUser] = useState<User | null>(null);
+  const isSignedIn = Boolean(localStorage.getItem('token'));
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-    });
-    return () => unsubscribe();
-  }, []);
-
-  const handleSignOut = async () => {
-    try {
-      await signOut(auth);
-      navigate('/login');
-    } catch (err) {
-      console.error('Failed to sign out', err);
-    }
+  const handleSignOut = () => {
+    api.clearToken();
+    navigate('/login');
   };
 
   return (
     <header className={cn(
       "fixed top-0 left-0 right-0 z-50 transition-all duration-300 px-8 py-6 flex justify-between items-center",
-      location.pathname === '/home' && !user ? "bg-transparent" : "bg-white/70 backdrop-blur-md border-b border-brand-purple/5"
+      location.pathname === '/home' && !isSignedIn ? "bg-transparent" : "bg-white/70 backdrop-blur-md border-b border-brand-purple/5"
     )}>
       <Link to="/home" className="group">
         <Logo />
       </Link>
 
       <nav className="hidden md:flex items-center gap-10">
-        {user && (
+        {isSignedIn && (
           <>
             <Link to="/home" className="text-[11px] uppercase font-bold tracking-[0.2em] text-brand-purple/60 hover:text-brand-purple transition-colors">Home</Link>
             <Link to="/app" className="text-[11px] uppercase font-bold tracking-[0.2em] text-brand-purple/60 hover:text-brand-purple transition-colors">Studio</Link>
@@ -53,12 +41,8 @@ export const Header: React.FC = () => {
           <span className="absolute top-0 right-0 w-2 h-2 bg-brand-magenta rounded-full" />
         </button>
         
-        {user ? (
+        {isSignedIn ? (
           <div className="flex items-center gap-4">
-            <div className="hidden sm:flex flex-col items-end">
-              <span className="text-[9px] uppercase font-bold text-brand-purple tracking-widest">{user.displayName || 'Atelier Member'}</span>
-              <span className="text-[7px] text-brand-purple/40 font-mono">{user.email}</span>
-            </div>
             <button 
               onClick={handleSignOut}
               className="flex items-center gap-2 px-4 py-2 rounded-full border border-brand-purple/10 text-[10px] uppercase font-bold tracking-widest text-brand-purple hover:bg-brand-purple hover:text-white transition-all"

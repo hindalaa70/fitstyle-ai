@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Mail, Lock, User, ArrowRight, Sparkles, Eye, EyeOff } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { auth } from '../lib/firebase';
+import { api } from '../lib/api';
 
 const ADMIN_EMAIL = 'admin@fitstyle.ai';
 
@@ -26,14 +25,12 @@ export const Register: React.FC = () => {
     setError('');
     setIsLoading(true);
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      await updateProfile(userCredential.user, { displayName: name });
-      navigate(getRedirectPath(userCredential.user.email), { replace: true });
+      await api.register(email, password);
+      navigate(getRedirectPath(email), { replace: true });
     } catch (err: any) {
       console.error(err);
-      if (err.code === 'auth/email-already-in-use') setError('An account with this email already exists.');
-      else if (err.code === 'auth/weak-password') setError('Password should be at least 6 characters.');
-      else setError('Failed to create account. Please try again.');
+      const message = err?.message || 'Failed to create account. Please try again.';
+      setError(message);
     } finally {
       setIsLoading(false);
     }

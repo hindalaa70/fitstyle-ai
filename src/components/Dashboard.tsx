@@ -6,9 +6,8 @@ import {
   Package, TrendingUp, Users, LogOut, ArrowRight
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { signOut } from 'firebase/auth';
-import { auth } from '../lib/firebase';
-import { analyzeProductImage } from '../services/geminiService';
+import { api } from '../lib/api';
+import { analyzeProductImage } from '../services/apiService';
 
 interface Product {
   id: string;
@@ -25,7 +24,7 @@ export const AdminDashboard: React.FC = () => {
 
   const handleSignOut = async () => {
     try {
-      await signOut(auth);
+      api.clearToken();
       navigate('/login', { replace: true });
     } catch (err) {
       console.error('Sign out error:', err);

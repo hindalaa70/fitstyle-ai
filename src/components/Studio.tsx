@@ -1,20 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Camera, Upload, Sparkles, RefreshCw, 
-  CheckCircle2, ArrowRight, ChevronRight, X
+import {
+  Upload, Sparkles, RefreshCw,
+  CheckCircle2, ArrowRight
 } from 'lucide-react';
-import { 
-  analyzePersonImage, 
-  generateAvatarImage, 
-  BodyAnalysis 
-} from '../services/geminiService';
+import {
+  analyzePersonImage,
+  generateAvatarImage,
+  BodyAnalysis
+} from '../services/apiService';
 import { cn } from '../lib/utils';
 import { StudioView } from './StudioView';
 import { PaymentModal } from './PaymentModal';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth } from '../lib/firebase';
-import { useNavigate } from 'react-router-dom';
 
 type StudioState = 'upload' | 'occasion' | 'analyzing' | 'studio';
 
@@ -27,7 +24,6 @@ const OCCASIONS = [
 ];
 
 export const Studio: React.FC = () => {
-  const [user, setUser] = useState<User | null>(null);
   const [state, setState] = useState<StudioState>('upload');
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
   const [selectedOccasion, setSelectedOccasion] = useState<string | null>(null);
@@ -37,17 +33,6 @@ export const Studio: React.FC = () => {
   const [showPayment, setShowPayment] = useState(false);
   
   const inputRef = useRef<HTMLInputElement>(null);
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      if (!currentUser) {
-        navigate('/login', { replace: true });
-      }
-    });
-    return () => unsubscribe();
-  }, [navigate]);
 
   const handleUpload = (file: File) => {
     const reader = new FileReader();
