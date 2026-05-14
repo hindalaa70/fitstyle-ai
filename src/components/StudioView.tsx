@@ -8,7 +8,7 @@ import {
   generateTryOnImage,
   recommendOutfits, 
   BodyAnalysis 
-} from '../services/geminiService';
+} from '../services/apiService';
 import { cn } from '../lib/utils';
 
 interface ClothingItem {
@@ -51,11 +51,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('dress');
   const [currentAvatar, setCurrentAvatar] = useState(avatarUrl);
+  const [overlayImageUrl, setOverlayImageUrl] = useState<string | null>(null);
   const [selectedItems, setSelectedItems] = useState<ClothingItem[]>([]);
   const [isDressing, setIsDressing] = useState(false);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [aiRecommendations, setAiRecommendations] = useState<any[]>([]);
   const [rotation, setRotation] = useState({ x: 0, y: 0 });
+
+  const overlayScale = analysis.bodyType?.toLowerCase().includes('athletic')
+    ? 0.85
+    : analysis.bodyType?.toLowerCase().includes('curvy')
+    ? 1.0
+    : 0.9;
+  const overlayWidthPct = 72 * overlayScale;
+  const overlayTopPct = analysis.height?.toLowerCase().includes('tall')
+    ? 0.12
+    : analysis.height?.toLowerCase().includes('short')
+    ? 0.22
+    : 0.18;
 
   useEffect(() => {
     const getRecs = async () => {
@@ -88,38 +101,40 @@ export const StudioView: React.FC<StudioViewProps> = ({
     }
     
     setSelectedItems(newSelection);
-    
+    setOverlayImageUrl(newSelection.length ? item.image : null);
+    setCurrentAvatar(avatarUrl);
+
     if (newSelection.length === 0) {
-      setCurrentAvatar(avatarUrl);
+      setIsDressing(false);
       return;
     }
 
     setIsDressing(true);
     setQuotaExceeded(false);
     try {
-      const prompt = `ITEM DETAILS: ${newSelection.map(i => `${i.name}: ${i.description}`).join(' | ')}. 
-      Dress the 3D model in these EXACT items. Rendering for a ${occasion} theme.`;
-      
       const originalBase64 = originalImage.includes(',') ? originalImage.split(',')[1] : null;
       const avatarBase64 = avatarUrl.includes(',') ? avatarUrl.split(',')[1] : null;
 
       if (!originalBase64 || !avatarBase64) {
-        // Fallback for demo when using unsplash placeholders
         setTimeout(() => {
           setIsDressing(false);
-          // Set to a different high-quality placeholder for visual feedback
-          setCurrentAvatar("https://images.unsplash.com/photo-1539109132382-381bb3f1cff6?q=80&w=1974&auto=format&fit=crop");
-        }, 1500);
+        }, 400);
         return;
       }
-      
-      const result = await generateTryOnImage(originalBase64, avatarBase64, prompt, analysis);
+
+      const itemToRender = newSelection[newSelection.length - 1];
+      const result = await generateTryOnImage(originalBase64, avatarBase64, itemToRender.image, analysis);
       setCurrentAvatar(result);
     } catch (e: any) {
       console.error(e);
       const isQuotaError = e.message?.toLowerCase().includes('quota') || 
                           e.message?.toLowerCase().includes('429') ||
                           e.message?.includes('EXHAUSTED');
+      const isImageError = e.message?.includes('IMAGE_NOT_SUPPORTED');
+      
+      if (isImageError) {
+        alert('This model does not support image input. Please try again with a different image.');
+      }
       
       if (isQuotaError) {
         setQuotaExceeded(true);
@@ -149,94 +164,94 @@ export const StudioView: React.FC<StudioViewProps> = ({
         ))}
       </div>
 
-      {/* CENTRAL: AVATAR VIEW */}
-      <div 
-        onMouseMove={handleMouseMove}
-        onMouseLeave={() => setRotation({ x: 0, y: 0 })}
-        className="flex-1 relative flex items-center justify-center bg-white rounded-[3.5rem] border border-brand-purple/5 overflow-hidden group cursor-move shadow-inner shadow-brand-purple/5"
-      >
-        <AnimatePresence mode="wait">
-          <motion.div 
-            key={currentAvatar}
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ 
-              opacity: 1, 
-              scale: 1,
-              rotateX: rotation.x,
-              rotateY: rotation.y,
-            }}
-            transition={{ type: 'spring', stiffness: 100, damping: 20 }}
-            className="h-full w-full flex items-center justify-center p-12 perspective-2000"
-          >
-            <img 
-              src={currentAvatar} 
-              alt="Avatar" 
-              className={cn(
-                "h-full object-contain transition-all duration-700",
-                isDressing ? "opacity-30 blur-sm scale-95" : "drop-shadow-[0_20px_50px_rgba(131,24,67,0.15)]"
-              )}
-            />
-          </motion.div>
-        </AnimatePresence>
+       {/* CENTRAL: AVATAR VIEW */}
+       <div 
+         onMouseMove={handleMouseMove}
+         onMouseLeave={() => setRotation({ x: 0, y: 0 })}
+         className="flex-1 relative flex items-center justify-center bg-white rounded-[3.5rem] border border-brand-purple/5 overflow-hidden group cursor-move shadow-inner shadow-brand-purple/5"
+       >
+         <div className={`h-full w-full flex items-center justify-center p-12 perspective-2000 avatar-container ${isDressing ? 'dressing' : ''}`}>
+           <div className="relative h-full w-full flex items-center justify-center">
+             <img 
+               src={currentAvatar} 
+               alt="Avatar" 
+               className={cn(
+                 "h-full object-contain transition-all duration-700",
+                 isDressing ? "opacity-30 blur-sm scale-95" : "drop-shadow-[0_20px_50px_rgba(131,24,67,0.15)]"
+               )}
+             />
+             {overlayImageUrl && (
+               <img
+                 src={overlayImageUrl}
+                 alt="Selected Garment"
+                 className="pointer-events-none absolute transition-all duration-700"
+                 style={{
+                   width: `${overlayWidthPct}%`,
+                   maxHeight: '80%',
+                   top: `${overlayTopPct * 100}%`,
+                   left: '50%',
+                   transform: 'translateX(-50%)',
+                   opacity: 0.95,
+                   mixBlendMode: 'multiply',
+                   filter: 'brightness(0.95) saturate(1.05)',
+                 }}
+               />
+             )}
+           </div>
+         </div>
 
-          <AnimatePresence>
-            {isDressing && (
-              <div className="absolute inset-0 flex items-center justify-center bg-white/40 backdrop-blur-sm z-10">
-                <div className="flex flex-col items-center gap-6">
-                  <div className="relative">
-                    <RefreshCw className="w-12 h-12 text-brand-purple animate-spin" />
-                    <Sparkles className="absolute -top-2 -right-2 w-5 h-5 text-brand-magenta animate-pulse" />
-                  </div>
-                  <span className="text-[10px] uppercase font-bold text-brand-purple tracking-[0.3em]">AI Fabric Simulation...</span>
-                </div>
-              </div>
-            )}
+           {isDressing && (
+             <div className="absolute inset-0 flex items-center justify-center bg-white/40 backdrop-blur-sm z-10">
+               <div className="flex flex-col items-center gap-6">
+                 <div className="relative">
+                   <RefreshCw className="w-12 h-12 text-brand-purple animate-spin" />
+                   <Sparkles className="absolute -top-2 -right-2 w-5 h-5 text-brand-magenta animate-pulse" />
+                 </div>
+                 <span className="text-[10px] uppercase font-bold text-brand-purple tracking-[0.3em]">AI Fabric Simulation...</span>
+               </div>
+             </div>
+           )}
 
-            {quotaExceeded && (
-              <motion.div 
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="absolute inset-0 flex items-center justify-end p-8 pointer-events-none z-20"
-              >
-                <div className="w-full max-w-[280px] bg-white/95 backdrop-blur-xl p-8 rounded-[2.5rem] shadow-[0_30px_100px_rgba(0,0,0,0.1)] border border-brand-magenta/30 flex flex-col gap-6 pointer-events-auto">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-brand-magenta rounded-2xl flex items-center justify-center text-white shadow-lg shadow-brand-magenta/20">
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-brand-purple">Atelier Limit</h4>
-                      <p className="text-[8px] uppercase font-bold tracking-widest text-brand-magenta">Quota Exceeded</p>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <p className="text-[10px] text-brand-purple/70 leading-relaxed font-medium">
-                      To continue rendering high-precision 3D fabric simulations, please upgrade to our Pro Atelier plan.
-                    </p>
-                    <div className="flex items-center gap-2 p-3 bg-brand-pink/30 rounded-xl border border-brand-magenta/5">
-                      <CheckCircle2 className="w-3 h-3 text-brand-magenta" />
-                      <span className="text-[8px] font-bold text-brand-purple uppercase tracking-wider">Unlimited 3D Simulations</span>
-                    </div>
-                  </div>
+           {quotaExceeded && (
+             <div className="absolute inset-0 flex items-center justify-end p-8 pointer-events-none z-20">
+               <div className="w-full max-w-[280px] bg-white/95 backdrop-blur-xl p-8 rounded-[2.5rem] shadow-[0_30px_100px_rgba(0,0,0,0.1)] border border-brand-magenta/30 flex flex-col gap-6 pointer-events-auto">
+                 <div className="flex items-center gap-3">
+                   <div className="w-10 h-10 bg-brand-magenta rounded-2xl flex items-center justify-center text-white shadow-lg shadow-brand-magenta/20">
+                     <Sparkles className="w-5 h-5" />
+                   </div>
+                   <div>
+                     <h4 className="text-sm font-bold text-brand-purple">Atelier Limit</h4>
+                     <p className="text-[8px] uppercase font-bold tracking-widest text-brand-magenta">Quota Exceeded</p>
+                   </div>
+                 </div>
+                 
+                 <div className="space-y-4">
+                   <p className="text-[10px] text-brand-purple/70 leading-relaxed font-medium">
+                     To continue rendering high-precision 3D fabric simulations, please upgrade to our Pro Atelier plan.
+                   </p>
+                   <div className="flex items-center gap-2 p-3 bg-brand-pink/30 rounded-xl border border-brand-magenta/5">
+                     <CheckCircle2 className="w-3 h-3 text-brand-magenta" />
+                     <span className="text-[8px] font-bold text-brand-purple uppercase tracking-wider">Unlimited 3D Simulations</span>
+                   </div>
+                 
+                   <div className="flex flex-col gap-2">
+                     <button className="w-full btn-primary py-4 text-[10px] group shadow-lg">
+                       Unlock Pro Access
+                       <ArrowRight className="w-3 h-3 group-hover:translate-x-1" />
+                     </button>
+                     <button 
+                       onClick={() => setQuotaExceeded(false)}
+                       className="text-[9px] uppercase font-bold text-brand-purple/40 hover:text-brand-purple tracking-widest transition-colors py-2"
+                     >
+                       Dismiss
+                     </button>
+                   </div>
+                 </div>
+               </div>
+             </div>
+           )}
 
-                  <div className="flex flex-col gap-2">
-                    <button className="w-full btn-primary py-4 text-[10px] group shadow-lg">
-                      Unlock Pro Access
-                      <ArrowRight className="w-3 h-3 group-hover:translate-x-1" />
-                    </button>
-                    <button 
-                      onClick={() => setQuotaExceeded(false)}
-                      className="text-[9px] uppercase font-bold text-brand-purple/40 hover:text-brand-purple tracking-widest transition-colors py-2"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-        {/* STAT CHIPS */}
+         {/* STAT CHIPS */}
         <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex gap-1 p-1 bg-white shadow-2xl rounded-full border border-brand-purple/5">
            {[
              { label: 'Geometry', value: analysis.bodyType },
@@ -259,44 +274,43 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <span className="text-[8px] font-bold text-brand-purple/30 uppercase tracking-[0.3em]">AI Curated</span>
            </div>
 
-           <div className="flex-1 p-6 overflow-y-auto no-scrollbar space-y-4">
-              {MOCK_CLOTHING.filter(i => i.category === selectedCategory).map((item) => (
-                <motion.div
-                  key={item.id}
-                  whileHover={{ x: 5 }}
-                  onClick={() => handleTryOn(item)}
-                  className={cn(
-                    "p-4 rounded-[2rem] border flex gap-6 cursor-pointer transition-all",
-                    selectedItems.find(si => si.id === item.id) 
-                      ? "bg-brand-purple text-white border-brand-purple" 
-                      : "bg-white border-brand-purple/5 hover:border-brand-purple/20"
-                  )}
-                >
-                  <div className="w-24 h-32 rounded-2xl overflow-hidden relative shadow-sm">
-                     <img src={item.image} className="w-full h-full object-cover" />
-                     {selectedItems.find(si => si.id === item.id) && (
-                       <div className="absolute inset-0 bg-brand-magenta/20 flex items-center justify-center">
-                          <CheckCircle2 className="w-8 h-8 text-white" />
-                       </div>
-                     )}
-                  </div>
-                  <div className="flex-1 flex flex-col justify-center gap-2">
-                     <div className="flex justify-between items-start">
-                        <span className="text-xs font-bold uppercase tracking-wider">{item.name}</span>
-                        <span className={cn(
-                          "text-[8px] font-bold py-1 px-2 rounded-full border uppercase tracking-widest",
-                          selectedItems.find(si => si.id === item.id) ? "border-white/40" : "border-brand-purple/10"
-                        )}>98% Match</span>
-                     </div>
-                     <p className={cn(
-                       "text-[10px] leading-relaxed",
-                       selectedItems.find(si => si.id === item.id) ? "text-white/60" : "text-brand-purple/60"
-                     )}>{item.description}</p>
-                     <span className="text-sm font-bold tracking-widest">{item.price}</span>
-                  </div>
-                </motion.div>
-              ))}
-           </div>
+            <div className="flex-1 p-6 overflow-y-auto no-scrollbar space-y-4">
+               {MOCK_CLOTHING.filter(i => i.category === selectedCategory).map((item) => (
+                 <div
+                   key={item.id}
+                   onClick={() => handleTryOn(item)}
+                   className={cn(
+                     "p-4 rounded-[2rem] border flex gap-6 cursor-pointer transition-all",
+                     selectedItems.find(si => si.id === item.id) 
+                       ? "bg-brand-purple text-white border-brand-purple" 
+                       : "bg-white border-brand-purple/5 hover:border-brand-purple/20"
+                   )}
+                 >
+                   <div className="w-24 h-32 rounded-2xl overflow-hidden relative shadow-sm">
+                      <img src={item.image} className="w-full h-full object-cover" />
+                      {selectedItems.find(si => si.id === item.id) && (
+                        <div className="absolute inset-0 bg-brand-magenta/20 flex items-center justify-center">
+                           <CheckCircle2 className="w-8 h-8 text-white" />
+                        </div>
+                      )}
+                   </div>
+                   <div className="flex-1 flex flex-col justify-center gap-2">
+                      <div className="flex justify-between items-start">
+                         <span className="text-xs font-bold uppercase tracking-wider">{item.name}</span>
+                         <span className={cn(
+                           "text-[8px] font-bold py-1 px-2 rounded-full border uppercase tracking-widest",
+                           selectedItems.find(si => si.id === item.id) ? "border-white/40" : "border-brand-purple/10"
+                         )}>98% Match</span>
+                      </div>
+                      <p className={cn(
+                        "text-[10px] leading-relaxed",
+                        selectedItems.find(si => si.id === item.id) ? "text-white/60" : "text-brand-purple/60"
+                      )}>{item.description}</p>
+                      <span className="text-sm font-bold tracking-widest">{item.price}</span>
+                   </div>
+                 </div>
+               ))}
+            </div>
         </div>
 
         {/* CHECKOUT CARD */}
